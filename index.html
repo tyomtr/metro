@@ -1399,17 +1399,34 @@
   let choiceOptions = [];
   let choicePool = [];
 
+  function getStationName(question) {
+    // 駅番号（併走区間の複数番号を含む）と番線を除いて駅名を比較する。
+    const match = question.station.match(/^[A-Za-z]-\d+(?:・[A-Za-z]-\d+)*\s+(.+?)\s+\S+$/);
+    return match ? match[1] : null;
+  }
+
+  function selectChoiceOptions(q, pool) {
+    const seenAudio = new Set([q.audio]);
+    const candidates = shuffle([...pool]).filter(item => {
+      if (seenAudio.has(item.audio)) return false;
+      seenAudio.add(item.audio);
+      return true;
+    });
+    const stationName = getStationName(q);
+    const sameStation = stationName && candidates.find(item => getStationName(item) === stationName);
+    const distractors = sameStation ? [sameStation] : [];
+    for (const item of candidates) {
+      if (distractors.length === 2) break;
+      if (item !== sameStation) distractors.push(item);
+    }
+    return shuffle([q, ...distractors]);
+  }
+
   function loadChoices(q) {
     audio.pause();
     audio.onended = null;
     audio.onloadedmetadata = null;
-    const seenAudio = new Set([q.audio]);
-    const distractors = shuffle([...choicePool]).filter(item => {
-      if (seenAudio.has(item.audio)) return false;
-      seenAudio.add(item.audio);
-      return true;
-    }).slice(0, 2);
-    choiceOptions = shuffle([q, ...distractors]);
+    choiceOptions = selectChoiceOptions(q, choicePool);
     const prompt = document.getElementById("choiceQuestion");
     prompt.innerHTML = `<div class="answer-title">${q.title}</div>
       <small class="${lineColors[q.line] || ""}">${formatStation(q.station, q.line)}</small>`;
